@@ -1,14 +1,8 @@
-import type { H3Event } from "h3";
 import claimLexicon from "@keytrace/lexicon/lexicons/dev/keytrace/claim.json";
 import { getReverseLookupDb } from "~/server/utils/reverse-lookup-db";
+import { xrpcError } from "~/server/utils/xrpc";
 
 const KNOWN_TYPES = new Set<string>(claimLexicon.defs.main.record.properties.type.knownValues);
-
-function xrpcError(event: H3Event, statusCode: number, error: string, message: string) {
-  setResponseStatus(event, statusCode);
-  setResponseHeader(event, "content-type", "application/json");
-  return { error, message };
-}
 
 export default defineEventHandler(async (event) => {
   const method = getRouterParam(event, "method");

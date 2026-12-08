@@ -70,7 +70,7 @@ yarn format:check     # Check formatting
 - `PATCH /api/claims/[rkey]` - Reverify or retract a claim (adds status sig to sigs array)
 - `DELETE /api/claims/[rkey]` - Delete claim
 - `POST /api/verify` - Verify single claim
-- `POST /api/attest` - Create attestation signature
+- `POST /api/attest` - Disabled, always responds 410
 - `GET /api/profile/[handleOrDid]` - Public profile with claims
 - `GET /api/recent-claims` - Public recent claims feed
 - `GET /api/recipes`, `GET /api/recipes/[provider]` - Recipe catalog

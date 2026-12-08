@@ -16,6 +16,7 @@ import * as DevKeytraceServerPublicKey from './types/dev/keytrace/serverPublicKe
 import * as DevKeytraceSignature from './types/dev/keytrace/signature.js'
 import * as DevKeytraceStatement from './types/dev/keytrace/statement.js'
 import * as DevKeytraceUserPublicKey from './types/dev/keytrace/userPublicKey.js'
+import * as DevKeytraceVerifyClaim from './types/dev/keytrace/verifyClaim.js'
 
 export * as DevKeytraceClaim from './types/dev/keytrace/claim.js'
 export * as DevKeytraceProfile from './types/dev/keytrace/profile.js'
@@ -24,6 +25,7 @@ export * as DevKeytraceServerPublicKey from './types/dev/keytrace/serverPublicKe
 export * as DevKeytraceSignature from './types/dev/keytrace/signature.js'
 export * as DevKeytraceStatement from './types/dev/keytrace/statement.js'
 export * as DevKeytraceUserPublicKey from './types/dev/keytrace/userPublicKey.js'
+export * as DevKeytraceVerifyClaim from './types/dev/keytrace/verifyClaim.js'
 
 export class AtpBaseClient extends XrpcClient {
   dev: DevNS
@@ -74,6 +76,17 @@ export class DevKeytraceNS {
       .call('dev.keytrace.reverseLookup', params, undefined, opts)
       .catch((e) => {
         throw DevKeytraceReverseLookup.toKnownErr(e)
+      })
+  }
+
+  verifyClaim(
+    data?: DevKeytraceVerifyClaim.InputSchema,
+    opts?: DevKeytraceVerifyClaim.CallOptions,
+  ): Promise<DevKeytraceVerifyClaim.Response> {
+    return this._client
+      .call('dev.keytrace.verifyClaim', opts?.qp, data, opts)
+      .catch((e) => {
+        throw DevKeytraceVerifyClaim.toKnownErr(e)
       })
   }
 }

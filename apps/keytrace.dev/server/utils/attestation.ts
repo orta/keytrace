@@ -17,14 +17,6 @@ export interface Attestation {
   signedFields: string[];
 }
 
-export interface ClaimRecord {
-  $type: "dev.keytrace.claim";
-  type: string;
-  subject: string;
-  attestation: Attestation;
-  createdAt: string;
-}
-
 /**
  * Create a cryptographic attestation for a verified claim.
  *
@@ -89,18 +81,5 @@ export async function createStatusAttestation(did: string, claimUri: string, sta
     signingKey: keyRef,
     signedAt: statusAt,
     signedFields: Object.keys(claimData).sort(),
-  };
-}
-
-/**
- * Build a complete dev.keytrace.claim record ready to write to a user's ATProto repo.
- */
-export function buildClaimRecord(type: string, subject: string, attestation: Attestation): ClaimRecord {
-  return {
-    $type: "dev.keytrace.claim",
-    type,
-    subject,
-    attestation,
-    createdAt: new Date().toISOString(),
   };
 }

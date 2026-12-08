@@ -65,6 +65,11 @@ export default defineNuxtConfig({
     },
   },
 
+  routeRules: {
+    // XRPC methods are public and never read cookies, so any web client may call them
+    "/xrpc/**": { cors: true },
+  },
+
   runtimeConfig: {
     sessionSecret: "dev-secret-change-in-production",
     public: {

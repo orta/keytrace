@@ -482,6 +482,63 @@ export const schemaDict = {
       },
     },
   },
+  DevKeytraceVerifyClaim: {
+    lexicon: 1,
+    id: 'dev.keytrace.verifyClaim',
+    defs: {
+      main: {
+        type: 'procedure',
+        description:
+          "Check that an external account points back at a DID and, if it does, return a signed dev.keytrace.claim record. Nothing is written: the calling app creates the record in the user's repo using its own session. No authentication is required, because the external proof has to name the DID and the signatures only validate inside that DID's repo.",
+        input: {
+          encoding: 'application/json',
+          schema: {
+            type: 'object',
+            required: ['did', 'claimUri'],
+            properties: {
+              did: {
+                type: 'string',
+                format: 'did',
+                description:
+                  'The DID of the account making the claim. Must be a did:plc or did:web.',
+              },
+              claimUri: {
+                type: 'string',
+                description:
+                  'Where the proof lives (e.g., for github: https://gist.github.com/username/id, dns:example.com). Mirrors dev.keytrace.claim#claimUri.',
+              },
+            },
+          },
+        },
+        output: {
+          encoding: 'application/json',
+          schema: {
+            type: 'object',
+            required: ['record'],
+            properties: {
+              record: {
+                type: 'unknown',
+                description:
+                  'A complete dev.keytrace.claim record, ready to pass to com.atproto.repo.createRecord. Changing type, claimUri or a signed identity field invalidates the signatures; adding a comment does not.',
+              },
+            },
+          },
+        },
+        errors: [
+          {
+            name: 'UnsupportedClaimUri',
+            description:
+              'The claimUri does not match any service this server can verify.',
+          },
+          {
+            name: 'VerificationFailed',
+            description:
+              'The proof could not be fetched, or does not contain the DID. Safe to retry once the proof is in place.',
+          },
+        ],
+      },
+    },
+  },
 } as const satisfies Record<string, LexiconDoc>
 export const schemas = Object.values(schemaDict) satisfies LexiconDoc[]
 export const lexicons: Lexicons = new Lexicons(schemas)
@@ -522,4 +579,5 @@ export const ids = {
   DevKeytraceSignature: 'dev.keytrace.signature',
   DevKeytraceStatement: 'dev.keytrace.statement',
   DevKeytraceUserPublicKey: 'dev.keytrace.userPublicKey',
+  DevKeytraceVerifyClaim: 'dev.keytrace.verifyClaim',
 } as const
