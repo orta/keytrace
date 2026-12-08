@@ -4,6 +4,8 @@ import type { ServiceProvider } from "./types.js";
  * DNS TXT record service provider
  *
  * Users prove domain ownership by adding a TXT record containing their DID.
+ * A domain which is already their ATProto handle works as-is, whether that was
+ * set up with a TXT record at _atproto.<domain> or /.well-known/atproto-did.
  * The claim URI format is: dns:example.com
  */
 const dns: ServiceProvider = {
@@ -22,7 +24,8 @@ const dns: ServiceProvider = {
     inputLabel: "Domain",
     inputPlaceholder: "example.com",
     instructions: [
-      "Open your domain's DNS settings (usually in your registrar or hosting provider)",
+      "Already use this domain as your ATProto handle? There's nothing to set up, skip to the last step",
+      "Otherwise, open your domain's DNS settings (usually in your registrar or hosting provider)",
       "Add a new **TXT record** at the root domain (or at `_keytrace.yourdomain.com`)",
       "Set the record value to the verification content below",
       "Save and wait for DNS propagation (may take a few minutes to an hour)",
@@ -46,7 +49,7 @@ const dns: ServiceProvider = {
           format: "json",
         },
         target: [
-          // Look for DID in any TXT record
+          // Look for DID in any TXT record (root, _keytrace, or _atproto), or the atproto-did file
           { path: ["records", "txt"], relation: "contains", format: "text" },
         ],
       },
@@ -59,7 +62,7 @@ const dns: ServiceProvider = {
 
   getProofLocation(match) {
     const [, domain] = match;
-    return `Add a TXT record at the root of ${domain} (or at _keytrace.${domain})`;
+    return `Add a TXT record at the root of ${domain} (or at _keytrace.${domain}). If ${domain} is already your ATProto handle, there's nothing to add.`;
   },
 
   tests: [
