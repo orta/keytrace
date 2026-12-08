@@ -19,7 +19,7 @@ const linkedin: ServiceProvider = {
   // Examples:
   //   - https://www.linkedin.com/posts/ortatherox_keytrace-you-be-you-everywhere-share-7433426718113312769-vxsa
   //   - https://www.linkedin.com/posts/ortatherox_keytrace-you-be-you-everywhere-activity-7433426718700449792-_B5S
-  reUri: /^https:\/\/www\.linkedin\.com\/posts\/([a-zA-Z0-9_-]+)_[^?]*/,
+  reUri: /^https:\/\/www\.linkedin\.com\/posts\/([a-zA-Z0-9_-]+)_[^/?#]*\/?(?:[?#].*)?$/,
 
   isAmbiguous: false,
 
@@ -48,7 +48,7 @@ const linkedin: ServiceProvider = {
       },
       proof: {
         request: {
-          uri: uri.split("?")[0], // Remove query parameters
+          uri: uri.split(/[?#]/)[0], // Remove query parameters
           fetcher: "http",
           format: "json-ld",
           options: {
@@ -61,19 +61,22 @@ const linkedin: ServiceProvider = {
           // Check the post's articleBody field
           {
             path: ["articleBody"],
-            relation: "contains",
+            relation: "declares",
+            mentionsKeytrace: true,
             format: "text",
           },
           // Also check the text field as fallback
           {
             path: ["text"],
-            relation: "contains",
+            relation: "declares",
+            mentionsKeytrace: true,
             format: "text",
           },
           // Check headline as another fallback
           {
             path: ["headline"],
-            relation: "contains",
+            relation: "declares",
+            mentionsKeytrace: true,
             format: "text",
           },
         ],
@@ -81,9 +84,7 @@ const linkedin: ServiceProvider = {
     };
   },
 
-  postprocess(data, match) {
-    const [, username] = match;
-
+  postprocess(data) {
     type LinkedInJsonLd = {
       "@type"?: string;
       articleBody?: string;
@@ -104,19 +105,16 @@ const linkedin: ServiceProvider = {
     const authorUrl = author?.url;
     const avatarUrl = author?.image?.url;
 
-    // Extract username from author URL if available (format: https://uk.linkedin.com/in/username)
-    let extractedUsername = username;
-    if (authorUrl) {
-      const urlMatch = authorUrl.match(/\/in\/([^/?]+)/);
-      if (urlMatch) {
-        extractedUsername = urlMatch[1];
-      }
+    // Posts by company pages have a /company/ URL instead, and a company can share a person's name
+    const username = authorUrl?.match(/^https:\/\/(?:[a-z]+\.)?linkedin\.com\/in\/([^/?#]+)/)?.[1];
+    if (!username) {
+      throw new Error("Could not tell which person wrote this post. Company page posts can't be used");
     }
 
     return {
-      subject: extractedUsername,
+      subject: username,
       avatarUrl,
-      profileUrl: `https://www.linkedin.com/in/${extractedUsername}`,
+      profileUrl: `https://www.linkedin.com/in/${username}`,
       displayName: authorName,
     };
   },

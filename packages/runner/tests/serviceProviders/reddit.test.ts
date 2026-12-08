@@ -54,7 +54,7 @@ describe("reddit service provider", () => {
 
       expect(result.proof.target).toHaveLength(2);
       expect(result.proof.target[0].path).toContain("selftext");
-      expect(result.proof.target[0].relation).toBe("contains");
+      expect(result.proof.target[0].relation).toBe("declares");
       expect(result.proof.target[1].path).toContain("title");
     });
   });
@@ -115,7 +115,7 @@ describe("reddit service provider", () => {
       expect(result.profileUrl).toBe("https://www.reddit.com/user/bob");
     });
 
-    it("falls back to unknown when no author available", () => {
+    it("refuses to attest when no author available", () => {
       const uri = "https://www.reddit.com/r/test/comments/abc123/post/";
       const match = uri.match(reddit.reUri)!;
 
@@ -133,8 +133,7 @@ describe("reddit service provider", () => {
         },
       ];
 
-      const result = reddit.postprocess!(jsonData, match);
-      expect(result.subject).toBe("unknown");
+      expect(() => reddit.postprocess!(jsonData, match)).toThrow(/who wrote this/);
     });
   });
 
@@ -187,7 +186,7 @@ describe("reddit service provider", () => {
     });
 
     it("verifies a Reddit post containing the DID in title", async () => {
-      mockFetchJson("Regular post text", "bob", `Verifying my identity: ${did}`);
+      mockFetchJson("Regular post text", "bob", `Verifying my keytrace identity: ${did}`);
 
       const claim = createClaim("https://www.reddit.com/r/test/comments/xyz789/verify/", did);
       const result = await verifyClaim(claim);
@@ -206,7 +205,7 @@ describe("reddit service provider", () => {
     });
 
     it("verifies user profile post", async () => {
-      mockFetchJson(`My verification: ${did}`, "charlie");
+      mockFetchJson(`My keytrace verification: ${did}`, "charlie");
 
       const claim = createClaim("https://www.reddit.com/user/charlie/comments/def456/verify/", did);
       const result = await verifyClaim(claim);

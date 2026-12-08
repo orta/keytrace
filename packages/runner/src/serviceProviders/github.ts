@@ -76,20 +76,23 @@ const github: ServiceProvider = {
             format: "text",
           },
           // Check gist description
-          { path: ["description"], relation: "contains", format: "text" },
+          { path: ["description"], relation: "declares", format: "text" },
         ],
       },
     };
   },
 
-  postprocess(data, match) {
-    const [, username] = match;
-    const gist = data as { owner?: { avatar_url?: string; login?: string } };
+  postprocess(data) {
+    const { owner } = data as { owner?: { avatar_url?: string; login?: string } };
+    // Old anonymous gists have no owner, and GitHub ignores the username in the URL
+    if (!owner?.login) {
+      throw new Error("This gist doesn't belong to anybody");
+    }
 
     return {
-      subject: gist.owner?.login ?? username,
-      avatarUrl: gist.owner?.avatar_url,
-      profileUrl: `https://github.com/${gist.owner?.login ?? username}`,
+      subject: owner.login,
+      avatarUrl: owner.avatar_url,
+      profileUrl: `https://github.com/${owner.login}`,
     };
   },
 

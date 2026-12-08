@@ -1,4 +1,6 @@
 import { DEFAULT_TIMEOUT } from "../constants.js";
+import { htmlToText } from "../declaration.js";
+import { runnerFetch } from "./client.js";
 
 export interface ActivityPubActor {
   id: string;
@@ -39,6 +41,16 @@ interface MastodonStatus {
 }
 
 /**
+ * Servers also show accounts from elsewhere, where `acct` is user@host. Those can share a username
+ * with a local account, so only accept accounts which belong to the server we asked.
+ */
+function assertLocal(account: MastodonAccount, domain: string): void {
+  if (account.acct !== account.username) {
+    throw new Error(`${account.acct} is not an account on ${domain}. Use the profile or post URL from its own server`);
+  }
+}
+
+/**
  * Normalize a Mastodon API account into the ActivityPub actor shape
  * that the service provider expects.
  */
@@ -48,11 +60,11 @@ function accountToActor(account: MastodonAccount, domain: string): ActivityPubAc
     type: "Person",
     preferredUsername: account.username,
     name: account.display_name || account.username,
-    summary: account.note,
+    summary: htmlToText(account.note ?? ""),
     attachment: account.fields?.map((f) => ({
       type: "PropertyValue",
       name: f.name,
-      value: f.value,
+      value: htmlToText(f.value),
     })),
   };
 }
@@ -65,7 +77,7 @@ function statusToObject(status: MastodonStatus, domain: string): ActivityPubActo
   return {
     id: `https://${domain}/statuses/${status.id}`,
     type: "Note",
-    content: status.content,
+    content: htmlToText(status.content),
     attributedTo: {
       preferredUsername: status.account.username,
       name: status.account.display_name || status.account.username,
@@ -78,7 +90,7 @@ async function mastodonFetch(url: string, timeout: number): Promise<Response> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeout);
   try {
-    const response = await globalThis.fetch(url, {
+    const response = await runnerFetch(url, {
       headers: { "User-Agent": "keytrace-runner/1.0" },
       signal: controller.signal,
     });
@@ -112,6 +124,7 @@ export async function fetchActor(uri: string, options: ActivityPubFetchOptions =
       throw new Error(`Mastodon API HTTP ${response.status}: ${response.statusText}`);
     }
     const status = (await response.json()) as MastodonStatus;
+    assertLocal(status.account, domain);
     return statusToObject(status, domain);
   } else {
     // Profile fetch: GET /api/v1/accounts/lookup?acct=username
@@ -120,6 +133,7 @@ export async function fetchActor(uri: string, options: ActivityPubFetchOptions =
       throw new Error(`Mastodon API HTTP ${response.status}: ${response.statusText}`);
     }
     const account = (await response.json()) as MastodonAccount;
+    assertLocal(account, domain);
     return accountToActor(account, domain);
   }
 }

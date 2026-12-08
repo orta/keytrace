@@ -63,6 +63,8 @@ function describeTarget(path: string[], relation: string): string {
   switch (relation) {
     case "contains":
       return `Check if ${pathStr} contains the DID`;
+    case "declares":
+      return `Check if ${pathStr} states the DID, outside of any link`;
     case "equals":
       return `Check if ${pathStr} equals the DID`;
     case "startsWith":

@@ -68,11 +68,12 @@ const orcid: ServiceProvider = {
     };
   },
 
-  postprocess(data, match) {
+  postprocess(data, match, did) {
     const orcidId = match[1] ?? match[2];
 
     type OrcidRecord = {
       person?: {
+        "researcher-urls"?: { "researcher-url"?: { url?: { value?: string } }[] };
         name?: {
           "given-names"?: { value?: string };
           "family-name"?: { value?: string };
@@ -82,6 +83,13 @@ const orcid: ServiceProvider = {
     };
 
     const record = data as OrcidRecord;
+
+    // The link has to be to the account itself, not to one of its posts
+    const links = record?.person?.["researcher-urls"]?.["researcher-url"] ?? [];
+    if (did && !links.some((link) => link.url?.value?.replace(/\/$/, "").endsWith(did))) {
+      throw new Error(`Add a link to https://bsky.app/profile/${did}, rather than to a post or page under it`);
+    }
+
     const nameObj = record?.person?.name;
     const creditName = nameObj?.["credit-name"]?.value;
     const givenNames = nameObj?.["given-names"]?.value;

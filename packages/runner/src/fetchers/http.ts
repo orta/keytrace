@@ -1,5 +1,6 @@
 import { DEFAULT_TIMEOUT } from "../constants.js";
 import * as cheerio from "cheerio";
+import { runnerFetch } from "./client.js";
 
 export interface HttpFetchOptions {
   format: "json" | "text" | "json-ld" | "og-meta" | "html";
@@ -16,7 +17,7 @@ export async function fetch(url: string, options: HttpFetchOptions): Promise<unk
   const timeoutId = setTimeout(() => controller.abort(), timeout);
 
   try {
-    const response = await globalThis.fetch(url, {
+    const response = await runnerFetch(url, {
       headers: {
         "User-Agent": "keytrace-runner/1.0",
         Accept: options.format === "json" ? "application/json" : "text/html",

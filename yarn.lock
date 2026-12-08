@@ -37,7 +37,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@atproto-labs/fetch-node@npm:0.2.0":
+"@atproto-labs/fetch-node@npm:0.2.0, @atproto-labs/fetch-node@npm:^0.2.0":
   version: 0.2.0
   resolution: "@atproto-labs/fetch-node@npm:0.2.0"
   dependencies:
@@ -2229,6 +2229,7 @@ __metadata:
     "@atproto/api": "npm:^0.14.0"
     "@types/node": "npm:^22.0.0"
     cheerio: "npm:^1.0.0"
+    openpgp: "npm:^6.3.3"
     oxfmt: "npm:^0.27.0"
     typescript: "npm:^5.7.0"
     vitest: "npm:^2.1.0"
@@ -7622,6 +7623,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"eckey-utils@npm:^0.7.14":
+  version: 0.7.14
+  resolution: "eckey-utils@npm:0.7.14"
+  checksum: 10c0/edd493f47cb7a453bd338f08137e84ba34bea349f51d5701b7dcdba64b490010df5dc9bcec2871f5e40412caa42d357976820a470e0f3048098c0b55a2525518
+  languageName: node
+  linkType: hard
+
 "ee-first@npm:1.1.1":
   version: 1.1.1
   resolution: "ee-first@npm:1.1.1"
@@ -9674,6 +9682,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "keytrace.dev@workspace:apps/keytrace.dev"
   dependencies:
+    "@atproto-labs/fetch-node": "npm:^0.2.0"
     "@atproto/oauth-client-node": "npm:^0.3.0"
     "@atproto/tap": "npm:^0.2.13"
     "@aws-sdk/client-s3": "npm:^3.700.0"
@@ -11698,6 +11707,20 @@ __metadata:
     is-docker: "npm:^2.1.1"
     is-wsl: "npm:^2.2.0"
   checksum: 10c0/bb6b3a58401dacdb0aad14360626faf3fb7fba4b77816b373495988b724fb48941cad80c1b65d62bb31a17609b2cd91c41a181602caea597ca80dfbcc27e84c9
+  languageName: node
+  linkType: hard
+
+"openpgp@npm:^6.3.3":
+  version: 6.3.3
+  resolution: "openpgp@npm:6.3.3"
+  dependencies:
+    eckey-utils: "npm:^0.7.14"
+  peerDependencies:
+    "@openpgp/web-stream-tools": ~0.3.0
+  peerDependenciesMeta:
+    "@openpgp/web-stream-tools":
+      optional: true
+  checksum: 10c0/b36f1b2540ab9a432594c930816aab1eeaebd200ef85a948cb4e20b73d21d3e8f17132e72a062240cb8f61a0d2b57567990a7b98fd0e7696ecbb0e4babb037d3
   languageName: node
   linkType: hard
 

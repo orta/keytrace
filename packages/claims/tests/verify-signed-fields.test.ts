@@ -77,6 +77,14 @@ describe("signed field reconstruction", () => {
     });
   });
 
+  it("rejects a signature which doesn't cover the claim URI", async () => {
+    const claim = await verifyRecord(makeRecord({ identity: { subject: "acme" }, signedFields: ["did", "identity.subject", "type"] }));
+
+    expect(claim.verified).toBe(false);
+    expect(claim.failureKind).toBe("terminal");
+    expect(verifyES256Signature).not.toHaveBeenCalled();
+  });
+
   it("omits identity.account entirely for claims that do not carry one", async () => {
     // A present-but-undefined key would canonicalize differently from the signer's payload
     const claim = await verifyRecord(

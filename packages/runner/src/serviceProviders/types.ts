@@ -13,8 +13,13 @@ export interface ServiceProviderMatch {
 export interface ProofTarget {
   /** JSON path to search for proof (e.g., ['description'], ['files', '*', 'content']) */
   path?: string[];
-  /** How to match: 'contains', 'equals', 'startsWith' */
-  relation: "contains" | "equals" | "startsWith";
+  /**
+   * How to match. Use 'declares' for anything people write freely, like posts and bios: 'contains'
+   * also accepts a link which happens to have the DID in it.
+   */
+  relation: "contains" | "declares" | "equals" | "startsWith";
+  /** With 'declares', the text must mention keytrace too. Use for posts. */
+  mentionsKeytrace?: boolean;
   /** Format of data at path */
   format: "text" | "uri" | "json";
   /** Optional CSS selector for HTML extraction (when fetcher format is 'html') */
@@ -63,6 +68,8 @@ export interface AccessContext {
   did: string;
   /** The regex match against the claim URI */
   match: RegExpMatchArray;
+  /** The fetched proof document, as passed to `postprocess` */
+  data: unknown;
   /** Identity metadata already derived by `postprocess` */
   identity: {
     subject?: string;
@@ -107,7 +114,7 @@ export interface ServiceProviderUI {
   inputDefaultTemplate?: string;
   /** Step-by-step instructions (markdown supported) */
   instructions: string[];
-  /** Template for proof content. Supports {did} and {handle} placeholders */
+  /** Template for proof content. Supports {did}, {shortDid} (no did:plc: prefix) and {handle} placeholders */
   proofTemplate: string;
   /** Additional input fields beyond the main claim URI */
   extraInputs?: ExtraInput[];

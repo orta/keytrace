@@ -1,3 +1,4 @@
+import { declaresDid, htmlToText } from "../declaration.js";
 import type { ServiceProvider } from "./types.js";
 
 // 17-digit SteamID64 in the individual-account range (starts with 7656).
@@ -65,10 +66,8 @@ const steam: ServiceProvider = {
           format: "text",
         },
         target: [
-          // The XML response is scanned as a whole. The DID is unique enough
-          // that we don't need to isolate <summary>; presence anywhere in
-          // user-editable XML fields (summary/realname/location/headline)
-          // counts as a valid proof.
+          // A first pass over the whole response. It also has the text of groups the user is in,
+          // which other people write, so postprocess checks the Summary itself.
           {
             relation: "contains",
             format: "text",
@@ -78,7 +77,7 @@ const steam: ServiceProvider = {
     };
   },
 
-  postprocess(data, _match) {
+  postprocess(data, _match, did) {
     const xml = typeof data === "string" ? data : "";
 
     const personaName = extractXmlCData(xml, "steamID");
@@ -87,6 +86,10 @@ const steam: ServiceProvider = {
     const steamID64 = extractXmlText(xml, "steamID64");
     if (!steamID64 || !STEAM_ID_64_RE.test(steamID64)) {
       throw new Error(`Steam profile XML did not include a valid <steamID64> (got ${JSON.stringify(steamID64 ?? "")}); cannot attest without a stable identifier`);
+    }
+
+    if (did && !declaresDid(htmlToText(extractSummary(xml)), did)) {
+      throw new Error("Your DID needs to be in your profile's Summary, written out by itself rather than in a link");
     }
 
     // Always use the resolved steamID64 as the subject & profileURL
@@ -126,7 +129,7 @@ const steam: ServiceProvider = {
       return recommendations;
     }
 
-    const summary = extractXmlCData(data, "summary") ?? "";
+    const summary = extractSummary(data);
     if (!summary.trim()) {
       recommendations.push("Your profile Summary is empty. Add your DID via Edit Profile → General → Summary.");
     } else {
@@ -160,6 +163,11 @@ const steam: ServiceProvider = {
     { uri: "https://steamcommunity.com/market/", shouldMatch: false },
   ],
 };
+
+/** The profile's own Summary. Groups come later in the XML and have a <summary> each. */
+function extractSummary(xml: string): string {
+  return extractXmlCData(xml.split("<groups>")[0]!, "summary") ?? "";
+}
 
 function extractXmlCData(xml: string, tag: string): string | undefined {
   const re = new RegExp(`<${tag}><!\\[CDATA\\[([\\s\\S]*?)\\]\\]></${tag}>`);

@@ -9,6 +9,7 @@ import { COLLECTION_NSID, createClaim, verifyClaim, ClaimStatus } from "@keytrac
 import { getSessionAgent } from "~/server/utils/session";
 import { createStatusAttestation } from "~/server/utils/attestation";
 import { putLinkedClaim } from "~/server/utils/linkedclaims";
+import { isSameAccount } from "~/server/utils/same-account";
 
 export default defineEventHandler(async (event) => {
   const { did, agent } = await getSessionAgent(event);
@@ -57,7 +58,7 @@ export default defineEventHandler(async (event) => {
     const claim = createClaim(claimUri, did);
     const result = await verifyClaim(claim, { timeout: 10_000 });
 
-    if (result.status === ClaimStatus.VERIFIED) {
+    if (result.status === ClaimStatus.VERIFIED && isSameAccount({ ...record, claimUri }, result)) {
       record.status = "verified";
       record.lastVerifiedAt = now;
       if (record.prerelease) {
@@ -67,7 +68,7 @@ export default defineEventHandler(async (event) => {
     } else {
       record.status = "failed";
       record.failedAt = now;
-      console.log(`[claims] Re-verification failed: ${result.errors.join(", ")}`);
+      console.log(`[claims] Re-verification failed: ${result.errors.join(", ") || `proof is for ${result.providerId}:${result.identity?.subject}`}`);
     }
   }
 

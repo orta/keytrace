@@ -91,7 +91,7 @@ const npm: ServiceProvider = {
   },
 
   postprocess(data, match, did) {
-    const [, scopedUsername, , legacyPackage] = match;
+    const scopedUsername = match[1];
     const packument = data as Packument;
 
     if (scopedUsername) {
@@ -114,24 +114,20 @@ const npm: ServiceProvider = {
       };
     }
 
-    // Legacy unscoped keytrace-<handle>: the package name is self-asserted, so the only binding
-    // available is that the named handle currently maintains it.
-    const handle = legacyPackage.replace(/^keytrace-/i, "").toLowerCase();
-    const maintainers = (packument.maintainers ?? []).map((m) => m.name?.toLowerCase());
-    if (!maintainers.includes(handle)) {
-      throw new Error(`npm user ${handle} does not maintain ${legacyPackage} (maintainers: ${maintainers.join(", ") || "none"})`);
-    }
+    // Legacy unscoped keytrace-<anything>: neither the name nor the maintainers say who this is, as
+    // anybody can pick the name and add other people as maintainers. The publisher can't be faked.
+    const publisher = packumentPublisherOf(packument, did).toLowerCase();
 
     return {
-      subject: handle,
-      profileUrl: `https://www.npmjs.com/~${handle}`,
+      subject: publisher,
+      profileUrl: `https://www.npmjs.com/~${publisher}`,
     };
   },
 
   async verifyAccess(ctx: AccessContext): Promise<string | null> {
     const scopedUsername = ctx.match[1];
-    // The legacy unscoped form has no scope to classify; postprocess's maintainer check is all
-    // the binding it gets.
+    // The legacy unscoped form has no scope to classify; postprocess already
+    // attributes it to whoever published it.
     if (!scopedUsername) return null;
 
     const scope = scopedUsername.toLowerCase();

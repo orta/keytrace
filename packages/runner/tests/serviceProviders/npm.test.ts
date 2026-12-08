@@ -111,7 +111,7 @@ describe("npm service provider", () => {
     describe("legacy unscoped packages", () => {
       const legacyMatch = "https://www.npmjs.com/package/keytrace-alice".match(npm.reUri)!;
 
-      it("accepts when the named handle maintains the package", () => {
+      it("names whoever published the DID", () => {
         const data = buildPackument({
           versions: { "0.0.1": { did: DID, publisher: "alice" } },
           maintainers: ["alice"],
@@ -120,13 +120,13 @@ describe("npm service provider", () => {
         expect(npm.postprocess!(data, legacyMatch, DID).subject).toBe("alice");
       });
 
-      it("rejects a package name that claims a handle which does not maintain it", () => {
+      it("ignores the package name and its maintainers, which anybody can set", () => {
         const data = buildPackument({
           versions: { "0.0.1": { did: DID, publisher: "mallory" } },
-          maintainers: ["mallory"],
+          maintainers: ["alice", "mallory"],
         });
 
-        expect(() => npm.postprocess!(data, legacyMatch, DID)).toThrow(/does not maintain/);
+        expect(npm.postprocess!(data, legacyMatch, DID).subject).toBe("mallory");
       });
     });
   });

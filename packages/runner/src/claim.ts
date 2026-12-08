@@ -2,6 +2,7 @@ import { ClaimStatus } from "./types.js";
 import { DEFAULT_TIMEOUT } from "./constants.js";
 import { matchUri, type ServiceProviderMatch, type ProofRequest, type ProofTarget } from "./serviceProviders/index.js";
 import * as fetchers from "./fetchers/index.js";
+import { containsDid, declaresDid, didPatterns, htmlToText } from "./declaration.js";
 import type { VerifyOptions, ClaimVerificationResult, IdentityMetadata, ProofDetails, ProofTargetResult } from "./types.js";
 import * as cheerio from "cheerio";
 
@@ -96,8 +97,8 @@ export async function verifyClaim(claim: ClaimState, opts: VerifyOptions = {}): 
       const proofData = await fetchProof(config.proof.request, opts);
 
       // Build proof details
-      const patterns = generateProofPatterns(claim.did);
-      const targetResults = checkProofWithDetails(proofData, config.proof.target, patterns);
+      const patterns = didPatterns(claim.did);
+      const targetResults = checkProofWithDetails(proofData, config.proof.target, claim.did);
 
       const verified = targetResults.some((t) => t.matched);
 
@@ -131,6 +132,7 @@ export async function verifyClaim(claim: ClaimState, opts: VerifyOptions = {}): 
           const reason = await match.provider.verifyAccess({
             did: claim.did,
             match: match.match,
+            data: proofData,
             identity: identity ?? {},
             fetch: (request) => fetchProof(request, opts),
           });
@@ -153,6 +155,11 @@ export async function verifyClaim(claim: ClaimState, opts: VerifyOptions = {}): 
           proofDetails,
           providerId: match.provider.id,
         };
+      }
+
+      // Easy to be puzzled by otherwise, as the DID is right there in the post
+      if (targetResults.some((t) => t.relation === "declares" && t.valuesFound.some((value) => containsDid(value, claim.did)))) {
+        throw new Error(`Your DID is there, but only in a link, a quote, or without mentioning keytrace. Use this text: ${match.provider.getProofText(claim.did)}`);
       }
     } catch (err) {
       claim.errors.push(`${match.provider.id}: ${err instanceof Error ? err.message : "Unknown error"}`);
@@ -187,8 +194,8 @@ async function fetchProof(request: ProofRequest, opts: VerifyOptions): Promise<u
   return data;
 }
 
-function checkProofWithDetails(data: unknown, targets: ProofTarget[], patterns: string[]): ProofTargetResult[] {
-  console.log(`[runner] Checking proof, patterns: ${JSON.stringify(patterns)}`);
+function checkProofWithDetails(data: unknown, targets: ProofTarget[], did: string): ProofTargetResult[] {
+  console.log(`[runner] Checking proof, patterns: ${JSON.stringify(didPatterns(did))}`);
   console.log(`[runner] Proof targets: ${JSON.stringify(targets.map((t) => t.css || t.path?.join(".") || ""))}`);
 
   const results: ProofTargetResult[] = [];
@@ -200,7 +207,7 @@ function checkProofWithDetails(data: unknown, targets: ProofTarget[], patterns: 
 
     let matched = false;
     for (const value of values) {
-      if (matchesPattern(value, patterns, target.relation)) {
+      if (matchesTarget(value, did, target)) {
         console.log(`[runner] Match found at ${targetDesc} (relation: ${target.relation})`);
         matched = true;
         break;
@@ -247,16 +254,6 @@ function truncateContent(data: unknown): string {
   return content;
 }
 
-function generateProofPatterns(did: string): string[] {
-  const patterns = [did];
-
-  if (did.startsWith("did:plc:")) {
-    patterns.push(did.replace("did:plc:", ""));
-  }
-
-  return patterns;
-}
-
 function extractValues(data: unknown, target: ProofTarget): string[] {
   // If target has a CSS selector, use cheerio to extract from HTML
   if (target.css && typeof data === "string") {
@@ -264,7 +261,7 @@ function extractValues(data: unknown, target: ProofTarget): string[] {
       const $ = cheerio.load(data);
       const results: string[] = [];
       $(target.css).each((_, elem) => {
-        const text = $(elem).text().trim();
+        const text = htmlToText($.html(elem));
         if (text) {
           results.push(text);
         }
@@ -319,19 +316,15 @@ function extractValuesRecursive(data: unknown, path: string[], index: number, re
   }
 }
 
-function matchesPattern(value: string, patterns: string[], relation: "contains" | "equals" | "startsWith"): boolean {
-  for (const pattern of patterns) {
-    switch (relation) {
-      case "contains":
-        if (value.includes(pattern)) return true;
-        break;
-      case "equals":
-        if (value === pattern) return true;
-        break;
-      case "startsWith":
-        if (value.startsWith(pattern)) return true;
-        break;
-    }
+function matchesTarget(value: string, did: string, target: ProofTarget): boolean {
+  switch (target.relation) {
+    case "declares":
+      return declaresDid(value, did, target);
+    case "contains":
+      return containsDid(value, did);
+    case "equals":
+      return didPatterns(did).includes(value);
+    case "startsWith":
+      return didPatterns(did).some((pattern) => value.startsWith(pattern));
   }
-  return false;
 }

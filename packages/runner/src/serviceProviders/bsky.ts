@@ -56,7 +56,7 @@ const bsky: ServiceProvider = {
           },
           target: [
             // Check post text
-            { path: ["thread", "post", "record", "text"], relation: "contains", format: "text" },
+            { path: ["thread", "post", "record", "text"], relation: "declares", mentionsKeytrace: true, format: "text" },
           ],
         },
       };
@@ -75,39 +75,30 @@ const bsky: ServiceProvider = {
           },
           target: [
             // Check profile description/bio
-            { path: ["description"], relation: "contains", format: "text" },
+            { path: ["description"], relation: "declares", format: "text" },
           ],
         },
       };
     }
   },
 
-  postprocess(data, match) {
-    const [, handle, postRkey] = match;
-    const isPost = postRkey !== undefined;
+  postprocess(data) {
+    type Author = { handle?: string; displayName?: string; avatar?: string };
+    // A post thread has its author inside, while a profile is the author
+    const response = data as Author & { thread?: { post?: { author?: Author } } };
+    const author = response.thread ? response.thread.post?.author : response;
 
-    if (isPost) {
-      // Extract author info from post thread response
-      const thread = data as { thread?: { post?: { author?: { handle?: string; displayName?: string; avatar?: string } } } };
-      const author = thread.thread?.post?.author;
-
-      return {
-        subject: author?.handle || handle,
-        displayName: author?.displayName || author?.handle || handle,
-        profileUrl: `https://bsky.app/profile/${author?.handle || handle}`,
-        avatarUrl: author?.avatar,
-      };
-    } else {
-      // Profile data is already in the right format from getProfile
-      const profile = data as { handle?: string; displayName?: string; avatar?: string };
-
-      return {
-        subject: profile.handle || handle,
-        displayName: profile.displayName || profile.handle || handle,
-        profileUrl: `https://bsky.app/profile/${profile.handle || handle}`,
-        avatarUrl: profile.avatar,
-      };
+    // Bluesky reports handle.invalid when the handle doesn't resolve, which names nobody
+    if (!author?.handle || author.handle === "handle.invalid") {
+      throw new Error("This Bluesky account doesn't have a working handle");
     }
+
+    return {
+      subject: author.handle,
+      displayName: author.displayName || author.handle,
+      profileUrl: `https://bsky.app/profile/${author.handle}`,
+      avatarUrl: author.avatar,
+    };
   },
 
   getProofText(did) {

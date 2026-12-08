@@ -35,16 +35,10 @@ describe("discord service provider", () => {
       expect(result.proof.request.uri).toBe("https://discord.com/api/v10/invites/my-server?with_counts=false&with_expiration=true");
     });
 
-    it("sets proof targets to guild name and description", () => {
+    it("sets the proof target to the inviter's display name", () => {
       const uri = "https://discord.gg/abc123";
-      const match = uri.match(discord.reUri)!;
-      const result = discord.processURI(uri, match);
-
-      expect(result.proof.target).toHaveLength(2);
-      expect(result.proof.target[0].path).toEqual(["guild", "name"]);
-      expect(result.proof.target[0].relation).toBe("contains");
-      expect(result.proof.target[1].path).toEqual(["guild", "description"]);
-      expect(result.proof.target[1].relation).toBe("contains");
+      const { proof } = discord.processURI(uri, uri.match(discord.reUri)!);
+      expect(proof.target).toEqual([{ path: ["inviter", "global_name"], relation: "declares", format: "text" }]);
     });
   });
 
@@ -70,59 +64,31 @@ describe("discord service provider", () => {
       const result = discord.postprocess!(inviteResponse, match);
 
       expect(result.subject).toBe("alice");
-      expect(result.displayName).toBe("Alice Smith");
+      expect(result.displayName).toBe("alice");
       expect(result.profileUrl).toBe("https://discord.com/users/987654321");
       expect(result.avatarUrl).toBe("https://cdn.discordapp.com/avatars/987654321/avatar_hash.png");
     });
 
-    it("falls back to guild info when no inviter", () => {
-      const uri = "https://discord.gg/abc123";
-      const match = uri.match(discord.reUri)!;
-
-      const inviteResponse = {
-        guild: {
-          id: "123456789",
-          name: "My Server",
-          icon: "guild_icon_hash",
-        },
-      };
-
-      const result = discord.postprocess!(inviteResponse, match);
-
-      expect(result.subject).toBe("My Server");
-      expect(result.avatarUrl).toBe("https://cdn.discordapp.com/icons/123456789/guild_icon_hash.png");
-      expect(result.profileUrl).toBeUndefined();
-    });
-
-    it("handles empty response", () => {
-      const uri = "https://discord.gg/abc123";
-      const match = uri.match(discord.reUri)!;
-
-      const result = discord.postprocess!({}, match);
-
-      expect(result.subject).toBeUndefined();
-      expect(result.avatarUrl).toBeUndefined();
+    it("refuses to attest when there is no inviter", () => {
+      const match = "https://discord.gg/abc123".match(discord.reUri)!;
+      expect(() => discord.postprocess!({ guild: { id: "123456789", name: "alice" } }, match)).toThrow(/who made it/);
+      expect(() => discord.postprocess!({}, match)).toThrow(/who made it/);
     });
   });
 
-  describe("getRecommendations", () => {
-    it("warns when guild data is missing", () => {
-      const uri = "https://discord.gg/abc123";
-      const match = uri.match(discord.reUri)!;
-      const recs = discord.getRecommendations!({}, match);
+  it("has a proof text which fits in a display name", () => {
+    expect(discord.getProofText("did:plc:abcdefghijklmnopqrst2345")).toBe("abcdefghijklmnopqrst2345");
+  });
 
-      expect(recs.length).toBeGreaterThan(0);
-      expect(recs[0]).toContain("invite link");
+  describe("getRecommendations", () => {
+    const match = "https://discord.gg/abc123".match(discord.reUri)!;
+
+    it("warns when the inviter is missing", () => {
+      expect(discord.getRecommendations!({}, match)[0]).toContain("invite link");
     });
 
-    it("shows guild name and description when DID not found", () => {
-      const uri = "https://discord.gg/abc123";
-      const match = uri.match(discord.reUri)!;
-      const recs = discord.getRecommendations!({ guild: { name: "My Server", description: "A cool server" } }, match);
-
-      expect(recs.length).toBeGreaterThan(0);
-      expect(recs[0]).toContain("My Server");
-      expect(recs[0]).toContain("A cool server");
+    it("shows the current display name", () => {
+      expect(discord.getRecommendations!({ inviter: { username: "alice", global_name: "Alice Smith" } }, match)[0]).toContain("Alice Smith");
     });
   });
 
@@ -133,56 +99,24 @@ describe("discord service provider", () => {
       vi.restoreAllMocks();
     });
 
-    function mockFetch(guildName: string, guildDescription: string | null = null) {
+    function mockFetch(globalName: string, guildName = "My Server") {
       const inviteResponse = {
-        guild: {
-          id: "123456789",
-          name: guildName,
-          icon: "icon_hash",
-          description: guildDescription,
-        },
-        inviter: {
-          id: "987654321",
-          username: "alice",
-          global_name: "Alice",
-          avatar: "avatar_hash",
-        },
+        guild: { id: "123456789", name: guildName },
+        inviter: { id: "987654321", username: "alice", global_name: globalName, avatar: "avatar_hash" },
       };
-
-      vi.stubGlobal(
-        "fetch",
-        vi.fn().mockResolvedValueOnce({
-          ok: true,
-          json: () => Promise.resolve(inviteResponse),
-        }),
-      );
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce({ ok: true, json: () => Promise.resolve(inviteResponse) }));
     }
 
-    it("verifies when guild name contains the DID", async () => {
-      mockFetch(`keytrace:${did}`);
-
-      const claim = createClaim("https://discord.gg/abc123", did);
-      const result = await verifyClaim(claim);
-
+    it("verifies when the inviter's display name is the proof text", async () => {
+      mockFetch(discord.getProofText(did));
+      const result = await verifyClaim(createClaim("https://discord.gg/abc123", did));
       expect(result.status).toBe(ClaimStatus.VERIFIED);
       expect(result.identity?.subject).toBe("alice");
     });
 
-    it("verifies when guild description contains the DID", async () => {
-      mockFetch("My Server", `Verified identity: ${did}`);
-
-      const claim = createClaim("https://discord.gg/abc123", did);
-      const result = await verifyClaim(claim);
-
-      expect(result.status).toBe(ClaimStatus.VERIFIED);
-    });
-
-    it("fails when neither name nor description contain the DID", async () => {
-      mockFetch("My Cool Server", "Just a regular server");
-
-      const claim = createClaim("https://discord.gg/abc123", did);
-      const result = await verifyClaim(claim);
-
+    it("fails when only the server has the DID", async () => {
+      mockFetch("Alice", `keytrace:${did}`);
+      const result = await verifyClaim(createClaim("https://discord.gg/abc123", did));
       expect(result.status).toBe(ClaimStatus.FAILED);
     });
   });

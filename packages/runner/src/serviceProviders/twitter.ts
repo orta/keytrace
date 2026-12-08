@@ -57,7 +57,8 @@ const twitter: ServiceProvider = {
           // The tweet's text must contain the DID
           {
             path: ["tweet", "text"],
-            relation: "contains",
+            relation: "declares",
+            mentionsKeytrace: true,
             format: "text",
           },
         ],
@@ -65,9 +66,7 @@ const twitter: ServiceProvider = {
     };
   },
 
-  postprocess(data, match) {
-    const [, , username] = match;
-
+  postprocess(data) {
     type FxEmbedResponse = {
       code?: number;
       message?: string;
@@ -83,7 +82,10 @@ const twitter: ServiceProvider = {
 
     const response = data as FxEmbedResponse;
     const author = response?.tweet?.author;
-    const screenName = author?.screen_name ?? username;
+    const screenName = author?.screen_name;
+    if (!screenName) {
+      throw new Error("Could not tell who wrote this tweet");
+    }
     const avatarUrl = author?.avatar_url;
     const displayName = author?.name;
 

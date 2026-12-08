@@ -44,7 +44,7 @@ describe("twitter service provider", () => {
 
       expect(result.proof.target).toHaveLength(1);
       expect(result.proof.target[0].path).toEqual(["tweet", "text"]);
-      expect(result.proof.target[0].relation).toBe("contains");
+      expect(result.proof.target[0].relation).toBe("declares");
     });
   });
 
@@ -74,12 +74,11 @@ describe("twitter service provider", () => {
       expect(result.avatarUrl).toBe("https://pbs.twimg.com/profile_images/123/photo.jpg");
     });
 
-    it("falls back to URL username when FxEmbed data is absent", () => {
+    it("refuses to attest when FxEmbed data is absent", () => {
       const uri = "https://x.com/fallback_user/status/111";
       const match = uri.match(twitter.reUri)!;
 
-      const result = twitter.postprocess!({}, match);
-      expect(result.subject).toBe("fallback_user");
+      expect(() => twitter.postprocess!({}, match)).toThrow(/who wrote this/);
     });
   });
 
@@ -117,7 +116,7 @@ describe("twitter service provider", () => {
     }
 
     it("verifies a tweet containing the DID", async () => {
-      mockFetch(`verifying my identity: ${did}`);
+      mockFetch(`verifying my identity on keytrace: ${did}`);
 
       const claim = createClaim("https://twitter.com/alice/status/1234567890", did);
       const result = await verifyClaim(claim);

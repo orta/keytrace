@@ -1,5 +1,6 @@
 import type { HttpFetchOptions } from "./http.js";
 import { fetch as httpFetch } from "./http.js";
+import { runnerFetch } from "./client.js";
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
@@ -15,7 +16,7 @@ async function getAccessToken(): Promise<string | null> {
   }
 
   try {
-    const response = await globalThis.fetch("https://www.reddit.com/api/v1/access_token", {
+    const response = await runnerFetch("https://www.reddit.com/api/v1/access_token", {
       method: "POST",
       headers: {
         Authorization: `Basic ${btoa(`${clientId}:${clientSecret}`)}`,

@@ -65,7 +65,7 @@ const hackernews: ServiceProvider = {
             // Check the about field in the user profile: <tr><td valign="top">about:</td><td>content</td></tr>
             {
               css: 'tr:has(td:contains("about:")) td:last-child',
-              relation: "contains",
+              relation: "declares",
               format: "text",
             },
           ],
@@ -90,16 +90,19 @@ const hackernews: ServiceProvider = {
             },
           },
           target: [
+            // Only look inside .fatitem, which is the item itself. The replies below it are by other people.
             // Check comment/post text: <div class="commtext"> or <div class="toptext">
             {
-              css: ".commtext, .toptext",
-              relation: "contains",
+              css: ".fatitem .commtext, .fatitem .toptext",
+              relation: "declares",
+              mentionsKeytrace: true,
               format: "text",
             },
             // Also check story title: <span class="titleline"> or look for title in athing row
             {
-              css: "span.titleline a, tr.athing td.title a",
-              relation: "contains",
+              css: ".fatitem .titleline > a",
+              relation: "declares",
+              mentionsKeytrace: true,
               format: "text",
             },
           ],
@@ -117,7 +120,7 @@ const hackernews: ServiceProvider = {
 
     // Use cheerio to extract username from HTML
     // For profiles: already have username from URL
-    // For items: extract from <a class="hnuser">
+    // For items: extract from the byline
     if (isUserProfile) {
       return {
         subject: username,
@@ -128,12 +131,21 @@ const hackernews: ServiceProvider = {
     } else {
       // Extract username from item page using cheerio
       const $ = cheerio.load(html);
-      const itemUsername = $("a.hnuser").first().text().trim() || "unknown";
+      // Found by link rather than class, as HN doesn't always mark it up as a.hnuser
+      const itemUsername = $(".fatitem")
+        .find(".comhead a, .subtext a")
+        .filter((_, a) => ($(a).attr("href") ?? "").startsWith("user?id="))
+        .first()
+        .text()
+        .trim();
+      if (!itemUsername) {
+        throw new Error("Could not tell who wrote this");
+      }
 
       return {
         subject: itemUsername,
         displayName: itemUsername,
-        profileUrl: itemUsername !== "unknown" ? `https://news.ycombinator.com/user?id=${itemUsername}` : undefined,
+        profileUrl: `https://news.ycombinator.com/user?id=${itemUsername}`,
         avatarUrl: undefined,
       };
     }

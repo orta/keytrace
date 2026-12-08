@@ -1,6 +1,7 @@
 import { AtpAgent } from "@atproto/api";
 import { createClaim, verifyClaim, type ClaimState } from "./claim.js";
 import { ClaimStatus } from "./types.js";
+import { runnerFetch } from "./fetchers/client.js";
 import { COLLECTION_NSID, PUBLIC_API_URL, PLC_DIRECTORY_URL } from "./constants.js";
 import type { ProfileData, ClaimData, VerifyOptions, IdentityMetadata, ProfileOptions } from "./types.js";
 
@@ -101,7 +102,7 @@ export async function resolvePds(did: string): Promise<string> {
       return PUBLIC_API_URL;
     }
 
-    const response = await globalThis.fetch(url, {
+    const response = await runnerFetch(url, {
       headers: { Accept: "application/json" },
     });
 
@@ -261,7 +262,7 @@ export async function fetchProfile(didOrHandle: string, opts?: ProfileOptions): 
     resolvedServiceUrl = PUBLIC_API_URL;
   }
 
-  const agent = new AtpAgent({ service: resolvedServiceUrl });
+  const agent = new AtpAgent({ service: resolvedServiceUrl, fetch: runnerFetch });
 
   // Resolve handle to DID if needed
   if (!didOrHandle.startsWith("did:")) {
@@ -274,7 +275,7 @@ export async function fetchProfile(didOrHandle: string, opts?: ProfileOptions): 
       if (pdsUrl !== resolvedServiceUrl) {
         resolvedServiceUrl = pdsUrl;
         // Re-create agent pointed at the user's actual PDS
-        const pdsAgent = new AtpAgent({ service: pdsUrl });
+        const pdsAgent = new AtpAgent({ service: pdsUrl, fetch: runnerFetch });
         return fetchWithAgent(pdsAgent, did, opts);
       }
     }

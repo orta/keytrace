@@ -188,6 +188,12 @@ async function verifySingleClaim(did: string, uri: string, rkey: string, claim: 
     const isNewFormat = fields.includes("identity.subject");
     let signedData: SignedClaimData;
     if (isNewFormat) {
+      // Every verified claim signs its claimUri. A signature without one was made without a proof
+      if (!fields.includes("claimUri")) {
+        const error = "Signature does not cover the claim URI";
+        steps.push({ step: "reconstruct_data", success: false, error });
+        return buildResult(uri, rkey, claim, false, steps, error, "terminal");
+      }
       // New format: signedFields tells us exactly which fields to include.
       // Map each field name to its value from the record.
       const valueMap: Record<string, string> = {

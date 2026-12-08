@@ -1,3 +1,4 @@
+import { declaresDid } from "../declaration.js";
 import type { ServiceProvider } from "./types.js";
 
 /**
@@ -62,8 +63,8 @@ const reddit: ServiceProvider = {
             options: { headers: { "User-Agent": "keytrace-runner/1.0 (identity verification bot)" } },
           },
           target: [
-            { path: ["0", "data", "children", "0", "data", "selftext"], relation: "contains", format: "text" },
-            { path: ["1", "data", "children", "0", "data", "body"], relation: "contains", format: "text" },
+            { path: ["0", "data", "children", "0", "data", "selftext"], relation: "declares", mentionsKeytrace: true, format: "text" },
+            { path: ["1", "data", "children", "0", "data", "body"], relation: "declares", mentionsKeytrace: true, format: "text" },
           ],
         },
       };
@@ -89,19 +90,19 @@ const reddit: ServiceProvider = {
         target: isComment
           ? [
               // Comment body
-              { path: ["1", "data", "children", "0", "data", "body"], relation: "contains", format: "text" },
+              { path: ["1", "data", "children", "0", "data", "body"], relation: "declares", mentionsKeytrace: true, format: "text" },
             ]
           : [
               // Post selftext
-              { path: ["0", "data", "children", "0", "data", "selftext"], relation: "contains", format: "text" },
+              { path: ["0", "data", "children", "0", "data", "selftext"], relation: "declares", mentionsKeytrace: true, format: "text" },
               // Post title as fallback
-              { path: ["0", "data", "children", "0", "data", "title"], relation: "contains", format: "text" },
+              { path: ["0", "data", "children", "0", "data", "title"], relation: "declares", mentionsKeytrace: true, format: "text" },
             ],
       },
     };
   },
 
-  postprocess(data, match) {
+  postprocess(data, match, did) {
     type RedditChild = {
       data?: { id?: string; author?: string; subreddit?: string; title?: string; selftext?: string; body?: string };
     };
@@ -115,28 +116,31 @@ const reddit: ServiceProvider = {
 
     // Mitigation 1: for comment permalinks, verify the fetched comment ID matches
     // the one in the URL to prevent comment thread parent traversal abuse.
-    if (commentId && commentNode?.id && commentNode.id !== commentId) {
-      throw new Error(`Comment ID mismatch: expected ${commentId}, got ${commentNode.id}`);
+    if (commentId && commentNode?.id !== commentId) {
+      throw new Error(`Comment ID mismatch: expected ${commentId}, got ${commentNode?.id}`);
     }
 
-    // For comment/share links the author is in [1] (comment listing), fall back to [0] (post)
-    const author = commentNode?.author || postNode?.author;
+    // Take the author of whatever states the DID. A post comes with its top comment, and a comment
+    // with its post, which are usually by somebody else. Share links can be to either.
+    const proofIsComment = shareUser ? declaresDid(commentNode?.body ?? "", did ?? "", { mentionsKeytrace: true }) : !!commentId;
+    const author = (proofIsComment ? commentNode : postNode)?.author;
+    if (!author || author === "[deleted]") {
+      throw new Error("Could not tell who wrote this");
+    }
 
     // Mitigation 2: for share links, verify the content author matches the username
     // in the share URL — the sharer and the author must be the same person.
     if (shareUser) {
       const expectedUsername = shareUser.replace("u/", "");
-      if (author && author.toLowerCase() !== expectedUsername.toLowerCase()) {
+      if (author.toLowerCase() !== expectedUsername.toLowerCase()) {
         throw new Error(`Share link author mismatch: URL user is ${expectedUsername}, content author is ${author}`);
       }
     }
 
-    const profileUrl = author ? `https://www.reddit.com/user/${author}` : undefined;
-
     return {
-      subject: author || "unknown",
-      displayName: author ? `u/${author}` : undefined,
-      profileUrl,
+      subject: author,
+      displayName: `u/${author}`,
+      profileUrl: `https://www.reddit.com/user/${author}`,
       avatarUrl: undefined,
     };
   },

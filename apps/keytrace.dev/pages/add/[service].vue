@@ -217,6 +217,7 @@ const proofContent = computed(() => {
   const slugHandle = handle.replace(/\./g, "-").toLowerCase();
   let result = template
     .replace(/\{did\}/g, session.value?.did ?? "did:plc:...")
+    .replace(/\{shortDid\}/g, (session.value?.did ?? "...").replace("did:plc:", ""))
     .replace(/\{handle\}/g, handle)
     .replace(/\{slugHandle\}/g, slugHandle)
     .replace(/\{claimId\}/g, claimId.value);

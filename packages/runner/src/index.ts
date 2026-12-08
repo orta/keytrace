@@ -44,3 +44,4 @@ export type { ServiceProvider, ServiceProviderMatch, ServiceProviderUI, ExtraInp
 
 // Fetchers
 export * as fetchers from "./fetchers/index.js";
+export { setFetch } from "./fetchers/client.js";

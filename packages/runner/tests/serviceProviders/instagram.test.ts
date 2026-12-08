@@ -43,7 +43,7 @@ describe("instagram service provider", () => {
 
       expect(result.proof.target).toHaveLength(2);
       expect(result.proof.target[0].path).toEqual(["title"]);
-      expect(result.proof.target[0].relation).toBe("contains");
+      expect(result.proof.target[0].relation).toBe("declares");
       expect(result.proof.target[1].path).toEqual(["description"]);
     });
   });
@@ -71,7 +71,7 @@ describe("instagram service provider", () => {
       expect(result.avatarUrl).toBe("https://scontent.cdninstagram.com/example.jpg");
     });
 
-    it("extracts username from URL when not in og data", () => {
+    it("extracts username from the description when there is no og:url", () => {
       const uri = "https://www.instagram.com/alice/p/ABC123/";
       const match = uri.match(instagram.reUri)!;
 
@@ -84,12 +84,11 @@ describe("instagram service provider", () => {
       expect(result.subject).toBe("alice");
     });
 
-    it("falls back to unknown when no username available", () => {
+    it("refuses to attest when no username available", () => {
       const uri = "https://www.instagram.com/p/ABC123/";
       const match = uri.match(instagram.reUri)!;
 
-      const result = instagram.postprocess!({}, match);
-      expect(result.subject).toBe("unknown");
+      expect(() => instagram.postprocess!({}, match)).toThrow(/who posted this/);
     });
   });
 
@@ -148,7 +147,7 @@ describe("instagram service provider", () => {
     });
 
     it("verifies with username in URL", async () => {
-      mockFetchHtml(`Verifying: ${did}`, "bob");
+      mockFetchHtml(`Verifying on keytrace: ${did}`, "bob");
 
       const claim = createClaim("https://www.instagram.com/bob/p/XYZ789/", did);
       const result = await verifyClaim(claim);

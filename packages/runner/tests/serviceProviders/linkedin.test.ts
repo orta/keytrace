@@ -42,7 +42,7 @@ describe("linkedin service provider", () => {
 
       expect(result.proof.target).toHaveLength(3);
       expect(result.proof.target[0].path).toEqual(["articleBody"]);
-      expect(result.proof.target[0].relation).toBe("contains");
+      expect(result.proof.target[0].relation).toBe("declares");
       expect(result.proof.target[1].path).toEqual(["text"]);
       expect(result.proof.target[2].path).toEqual(["headline"]);
     });
@@ -79,13 +79,11 @@ describe("linkedin service provider", () => {
       expect(result.avatarUrl).toBe("https://media.licdn.com/dms/image/v2/C4E03AQFMgLS6xlTYQA/profile-displayphoto-shrink_200_200/0/1517705540933");
     });
 
-    it("falls back to URL username when JSON-LD data is absent", () => {
+    it("refuses to attest when JSON-LD data is absent", () => {
       const uri = "https://www.linkedin.com/posts/fallback_user_post-activity-111-xyz";
       const match = uri.match(linkedin.reUri)!;
 
-      const result = linkedin.postprocess!({}, match);
-      expect(result.subject).toBe("fallback_user");
-      expect(result.profileUrl).toBe("https://www.linkedin.com/in/fallback_user");
+      expect(() => linkedin.postprocess!({}, match)).toThrow(/which person/);
     });
   });
 

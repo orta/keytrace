@@ -62,13 +62,15 @@ const instagram: ServiceProvider = {
           // Check og:title (format: "Author Name on Instagram: "post text"")
           {
             path: ["title"],
-            relation: "contains",
+            relation: "declares",
+            mentionsKeytrace: true,
             format: "text",
           },
           // Check og:description (format: "X likes, Y comments - username on date: "post text"")
           {
             path: ["description"],
-            relation: "contains",
+            relation: "declares",
+            mentionsKeytrace: true,
             format: "text",
           },
         ],
@@ -83,38 +85,32 @@ const instagram: ServiceProvider = {
       title?: string;
       description?: string;
       url?: string;
-      username?: string;
       image?: string;
     };
 
     const ogData = data as InstagramOgMeta;
 
-    // Extract username from various sources
-    let username = usernameFromUrl || ogData.username;
+    // Only Instagram's own metadata says who posted this. The claim URL doesn't, as Instagram
+    // ignores the username in it and so it could be anybody's.
+    const username =
+      ogData.url?.match(/^https:\/\/www\.instagram\.com\/([a-zA-Z0-9._]+)\/(?:p|reel)\//)?.[1] ??
+      // "1 likes, 0 comments - username on May 1, 2026: ...", matched from the start as the caption follows
+      ogData.description?.match(/^[\d.,KMB]+ likes?(?:, [\d.,KMB]+ comments?)? - ([a-zA-Z0-9._]+) on /)?.[1];
 
-    // Try to extract from og:description (format: "... - username on ...")
-    if (!username && ogData.description) {
-      const descMatch = ogData.description.match(/- ([a-zA-Z0-9._]+) on /);
-      if (descMatch) {
-        username = descMatch[1];
-      }
+    if (!username) {
+      throw new Error("Could not tell who posted this");
     }
-
-    // Try to extract from og:url
-    if (!username && ogData.url) {
-      const urlMatch = ogData.url.match(/instagram\.com\/([^/]+)\//);
-      if (urlMatch) {
-        username = urlMatch[1];
-      }
+    if (usernameFromUrl && usernameFromUrl.toLowerCase() !== username.toLowerCase()) {
+      throw new Error(`This post is by ${username}, not ${usernameFromUrl}`);
     }
 
     const displayName = ogData.title?.split(" on Instagram:")[0];
     const avatarUrl = ogData.image;
 
     return {
-      subject: username || "unknown",
+      subject: username,
       avatarUrl,
-      profileUrl: username ? `https://www.instagram.com/${username}/` : undefined,
+      profileUrl: `https://www.instagram.com/${username}/`,
       displayName,
     };
   },

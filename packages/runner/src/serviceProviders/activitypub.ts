@@ -17,7 +17,7 @@ const activitypub: ServiceProvider = {
   // Match both profile URLs and status URLs:
   // Profile: https://instance/@username
   // Status: https://instance/@username/123456789
-  reUri: /^https:\/\/([^/]+)\/@([^/]+)(?:\/(\d+))?\/?$/,
+  reUri: /^https:\/\/((?:[a-z0-9-]+\.)+[a-z0-9-]+)\/@([^/@?#]+)(?:\/(\d+))?\/?$/i,
 
   // Could match other ActivityPub software with same URL pattern
   isAmbiguous: true,
@@ -57,7 +57,7 @@ const activitypub: ServiceProvider = {
           },
           target: [
             // Check status content (HTML content)
-            { path: ["content"], relation: "contains", format: "text" },
+            { path: ["content"], relation: "declares", mentionsKeytrace: true, format: "text" },
           ],
         },
       };
@@ -76,9 +76,9 @@ const activitypub: ServiceProvider = {
           },
           target: [
             // Check profile bio/summary (HTML content)
-            { path: ["summary"], relation: "contains", format: "text" },
+            { path: ["summary"], relation: "declares", format: "text" },
             // Check profile fields (Mastodon-style verification fields)
-            { path: ["attachment", "*", "value"], relation: "contains", format: "text" },
+            { path: ["attachment", "*", "value"], relation: "declares", format: "text" },
           ],
         },
       };
@@ -86,43 +86,24 @@ const activitypub: ServiceProvider = {
   },
 
   postprocess(data, match) {
-    const [, domain, username, statusId] = match;
-    const isStatus = statusId !== undefined;
+    const domain = match[1].toLowerCase();
+    type Actor = { preferredUsername?: string; name?: string; icon?: { url?: string } };
+    // A status has its author inside, while a profile is the author
+    const response = data as Actor & { attributedTo?: Actor };
+    const author = response.attributedTo ?? response;
+    const username = author.preferredUsername;
 
-    if (isStatus) {
-      // Extract author info from status/post
-      const status = data as {
-        attributedTo?: string | { preferredUsername?: string; name?: string; icon?: { url?: string } };
-      };
-
-      // attributedTo can be a string (URL) or an object (embedded actor)
-      if (typeof status.attributedTo === "object" && status.attributedTo) {
-        const author = status.attributedTo;
-        return {
-          subject: author.preferredUsername || username,
-          displayName: author.name || author.preferredUsername || username,
-          profileUrl: `https://${domain}/@${author.preferredUsername || username}`,
-          avatarUrl: author.icon?.url,
-        };
-      }
-
-      // If attributedTo is just a URL, return basic info
-      return {
-        subject: username,
-        displayName: username,
-        profileUrl: `https://${domain}/@${username}`,
-        avatarUrl: undefined,
-      };
-    } else {
-      // Profile data
-      const actor = data as { preferredUsername?: string; name?: string; icon?: { url?: string } };
-      return {
-        subject: actor.preferredUsername || username,
-        displayName: actor.name || actor.preferredUsername || username,
-        profileUrl: `https://${domain}/@${actor.preferredUsername || username}`,
-        avatarUrl: actor.icon?.url,
-      };
+    if (!username) {
+      throw new Error(`Could not tell which ${domain} account this belongs to`);
     }
+
+    return {
+      // Usernames are only unique within a server
+      subject: `${username}@${domain}`,
+      displayName: author.name || username,
+      profileUrl: `https://${domain}/@${username}`,
+      avatarUrl: author.icon?.url,
+    };
   },
 
   getProofText(did) {
@@ -147,6 +128,12 @@ const activitypub: ServiceProvider = {
     { uri: "https://twitter.com/alice", shouldMatch: false },
     { uri: "https://mastodon.social/alice", shouldMatch: false },
     { uri: "https://mastodon.social/@alice/activity", shouldMatch: false },
+    // Accounts from another server, which can share a local account's username
+    { uri: "https://mastodon.social/@alice@example.com", shouldMatch: false },
+    // Hosts which aren't what they look like
+    { uri: "https://mastodon.social@example.com/@alice", shouldMatch: false },
+    { uri: "https://localhost/@alice", shouldMatch: false },
+    { uri: "https://example.com:8443/@alice", shouldMatch: false },
   ],
 };
 

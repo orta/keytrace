@@ -51,7 +51,7 @@ describe("hackernews service provider", () => {
 
         expect(result.proof.target).toHaveLength(1);
         expect(result.proof.target[0].css).toBeDefined();
-        expect(result.proof.target[0].relation).toBe("contains");
+        expect(result.proof.target[0].relation).toBe("declares");
         expect(result.proof.target[0].format).toBe("text");
       });
 
@@ -96,9 +96,9 @@ describe("hackernews service provider", () => {
 
         expect(result.proof.target).toHaveLength(2);
         expect(result.proof.target[0].css).toBeDefined();
-        expect(result.proof.target[0].relation).toBe("contains");
+        expect(result.proof.target[0].relation).toBe("declares");
         expect(result.proof.target[1].css).toBeDefined();
-        expect(result.proof.target[1].relation).toBe("contains");
+        expect(result.proof.target[1].relation).toBe("declares");
       });
     });
   });
@@ -138,7 +138,7 @@ describe("hackernews service provider", () => {
         const uri = "https://news.ycombinator.com/item?id=123";
         const match = uri.match(hackernews.reUri)!;
 
-        const htmlData = `<html><body><a class="hnuser">charlie</a><span class="commtext">This is my verification comment</span></body></html>`;
+        const htmlData = `<table class="fatitem"><tr><td><span class="comhead"><a href="user?id=charlie" class="hnuser">charlie</a></span><span class="commtext">This is my verification comment</span></td></tr></table>`;
 
         const result = hackernews.postprocess!(htmlData, match);
 
@@ -152,7 +152,7 @@ describe("hackernews service provider", () => {
         const uri = "https://news.ycombinator.com/item?id=456";
         const match = uri.match(hackernews.reUri)!;
 
-        const htmlData = `<html><body><a class="hnuser">dave</a><span class="titleline">My verification</span></body></html>`;
+        const htmlData = `<table class="fatitem"><tr><td><span class="titleline">My verification</span></td></tr><tr><td class="subtext"><a href="user?id=dave">dave</a></td></tr></table>`;
 
         const result = hackernews.postprocess!(htmlData, match);
 
@@ -161,15 +161,13 @@ describe("hackernews service provider", () => {
         expect(result.profileUrl).toBe("https://news.ycombinator.com/user?id=dave");
       });
 
-      it("falls back to unknown when no author available", () => {
+      it("refuses to attest when no author available", () => {
         const uri = "https://news.ycombinator.com/item?id=789";
         const match = uri.match(hackernews.reUri)!;
 
         const htmlData = `<html><body><span class="titleline">Deleted post</span></body></html>`;
 
-        const result = hackernews.postprocess!(htmlData, match);
-        expect(result.subject).toBe("unknown");
-        expect(result.displayName).toBe("unknown");
+        expect(() => hackernews.postprocess!(htmlData, match)).toThrow(/who wrote this/);
       });
     });
   });
@@ -258,11 +256,11 @@ describe("hackernews service provider", () => {
         const commentText = text ? `<span class="commtext">${text}</span>` : "";
         const titleText = title ? `<span class="titleline"><a>${title}</a></span>` : "";
 
-        const html = `<html><body>
-          <a class="hnuser">${by}</a>
+        const html = `<html><body><table class="fatitem"><tr><td>
+          <span class="comhead"><a href="user?id=${by}" class="hnuser">${by}</a></span>
           ${commentText}
           ${titleText}
-        </body></html>`;
+        </td></tr></table></body></html>`;
 
         vi.stubGlobal(
           "fetch",
@@ -286,7 +284,7 @@ describe("hackernews service provider", () => {
       });
 
       it("verifies a HN story containing the DID in text", async () => {
-        mockFetchItemHtml(`Ask HN: Verifying my identity ${did}`, "frank", "My verification post");
+        mockFetchItemHtml(`Ask HN: Verifying my keytrace identity ${did}`, "frank", "My verification post");
 
         const claim = createClaim("https://news.ycombinator.com/item?id=99999", did);
         const result = await verifyClaim(claim);
@@ -296,7 +294,7 @@ describe("hackernews service provider", () => {
       });
 
       it("verifies a HN story containing the DID in title", async () => {
-        mockFetchItemHtml(undefined, "grace", `Verification: ${did}`);
+        mockFetchItemHtml(undefined, "grace", `Keytrace: ${did}`);
 
         const claim = createClaim("https://news.ycombinator.com/item?id=88888", did);
         const result = await verifyClaim(claim);
@@ -315,7 +313,7 @@ describe("hackernews service provider", () => {
       });
 
       it("verifies with old.ycombinator.com item URL", async () => {
-        mockFetchItemHtml(`My verification: ${did}`, "heidi");
+        mockFetchItemHtml(`My keytrace verification: ${did}`, "heidi");
 
         const claim = createClaim("https://old.ycombinator.com/item?id=77777", did);
         const result = await verifyClaim(claim);

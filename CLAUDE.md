@@ -104,6 +104,9 @@ yarn format:check     # Check formatting
 - Claim type values are lowercase with no separators (`hackernews`, `itchio`, `npmorg`), unlike lexicon field names which are camelCase
 - Adding a claim type means updating four lists: `knownValues` in `claim.json` **and** `reverseLookup.json`, `ReverseLookupType` in `packages/claims/src/reverse-lookup.ts`, and `serviceNames`/`serviceIconPaths` in `apps/keytrace.dev/utils/serviceData.ts`. `tests/lexicon-ids.test.ts` only guards the first two against the generated types
 - `npm` and `npmorg` both match `@scope/keytrace-claim` and no regex can split them — only the registry knows if a scope is a person or an org. `npm` is `isAmbiguous: true` so it gets first refusal and falls through. Callers must read `ClaimVerificationResult.providerId` rather than `matches[0]` to know which one actually verified
+- A proof must name the account that _wrote_ it. Never take `identity.subject` from the claim URL or from text other people can write (replies, group blurbs, maintainers lists): read it from the platform's own metadata and throw if it's missing. Add an attack to `packages/runner/tests/impersonation.test.ts` for each new provider
+- Use `relation: "declares"` for posts and bios (plus `mentionsKeytrace` for posts). `contains` accepts links that happen to have a DID in them, so it's only for places which are a proof in themselves, like a DNS record
+- Anything fetching a user-supplied URL on the server must go through `safeFetch` (`server/utils/safe-fetch.ts`). The runner gets it from `server/plugins/safe-fetch.ts`
 - `packages/lexicon/types/` is generated and excluded from oxfmt in `.oxfmtrc.json`; formatting it rewrites the quote style and breaks `lexicon-ids.test.ts`
 
 ## Key Files
